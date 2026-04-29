@@ -27,14 +27,51 @@ def _read_excel_data(file_path: str, sheet_name: Optional[str] = None) -> Dict:
         subprocess.check_call([sys.executable, "-m", "uv", "pip", "install", "openpyxl"])
         import openpyxl
 
-    # 处理文件路径
-    if not os.path.isabs(file_path):
-        # 如果是相对路径，从assets目录读取
-        workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
-        file_path = os.path.join(workspace_path, file_path)
+    # 处理文件路径 - 支持多种路径格式
+    workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
 
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"Excel文件不存在: {file_path}")
+    # 如果是绝对路径，直接使用
+    if os.path.isabs(file_path):
+        full_path = file_path
+    else:
+        # 相对路径，尝试以下位置：
+        # 1. assets/ 目录（推荐）
+        # 2. 根目录
+        # 3. 直接使用工作目录
+        possible_paths = [
+            os.path.join(workspace_path, "assets", file_path),  # assets/
+            os.path.join(workspace_path, file_path),             # 根目录
+            os.path.join(os.getcwd(), file_path)                 # 当前工作目录
+        ]
+
+        full_path = None
+        for path in possible_paths:
+            if os.path.exists(path):
+                full_path = path
+                break
+
+        if full_path is None:
+            # 都不存在，使用第一个可能的路径作为报错信息
+            full_path = os.path.join(workspace_path, file_path)
+
+    if not os.path.exists(full_path):
+        # 列出可用的Excel文件
+        available_files = []
+        for search_dir in [workspace_path, os.path.join(workspace_path, "assets")]:
+            if os.path.exists(search_dir):
+                for f in os.listdir(search_dir):
+                    if f.endswith(('.xlsx', '.xls')):
+                        available_files.append(os.path.join(search_dir, f))
+
+        error_msg = f"Excel文件不存在: {full_path}\n"
+        if available_files:
+            error_msg += "\n可用的Excel文件：\n"
+            for f in available_files:
+                error_msg += f"  - {f}\n"
+        else:
+            error_msg += "\n提示：请先将Excel文件上传到 assets/ 或根目录\n"
+
+        raise FileNotFoundError(error_msg)
 
     # 读取工作簿
     wb = openpyxl.load_workbook(file_path, data_only=True)
@@ -90,6 +127,7 @@ def read_excel_audit_file(file_path: str, sheet_name: Optional[str] = None) -> s
     Returns:
         JSON格式的审计底稿数据，包含表头和所有行的数据
     """
+    import json
     ctx = request_context.get() or new_context(method="read_excel_audit_file")
 
     try:
@@ -104,7 +142,6 @@ def read_excel_audit_file(file_path: str, sheet_name: Optional[str] = None) -> s
             "sample_data": result["data"][:5] if len(result["data"]) > 5 else result["data"]
         }
 
-        import json
         return json.dumps(output, ensure_ascii=False, indent=2)
 
     except FileNotFoundError as e:
@@ -144,13 +181,48 @@ def get_audit_procedure_columns(file_path: str, standard_col: str = "A", executi
         subprocess.check_call([sys.executable, "-m", "uv", "pip", "install", "openpyxl"])
         import openpyxl
 
-    # 处理文件路径
-    if not os.path.isabs(file_path):
-        workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
-        file_path = os.path.join(workspace_path, file_path)
+    # 处理文件路径 - 与read_excel_audit_file保持一致
+    workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
 
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"Excel文件不存在: {file_path}")
+    if os.path.isabs(file_path):
+        full_path = file_path
+    else:
+        # 尝试多个可能的路径
+        possible_paths = [
+            os.path.join(workspace_path, "assets", file_path),
+            os.path.join(workspace_path, file_path),
+            os.path.join(os.getcwd(), file_path)
+        ]
+
+        full_path = None
+        for path in possible_paths:
+            if os.path.exists(path):
+                full_path = path
+                break
+
+        if full_path is None:
+            full_path = os.path.join(workspace_path, file_path)
+
+    if not os.path.exists(full_path):
+        # 列出可用的Excel文件
+        available_files = []
+        for search_dir in [workspace_path, os.path.join(workspace_path, "assets")]:
+            if os.path.exists(search_dir):
+                for f in os.listdir(search_dir):
+                    if f.endswith(('.xlsx', '.xls')):
+                        available_files.append(os.path.join(search_dir, f))
+
+        error_msg = f"Excel文件不存在: {full_path}\n"
+        if available_files:
+            error_msg += "\n可用的Excel文件：\n"
+            for f in available_files:
+                error_msg += f"  - {f}\n"
+        else:
+            error_msg += "\n提示：请先将Excel文件上传到 assets/ 或根目录\n"
+
+        raise FileNotFoundError(error_msg)
+
+    file_path = full_path  # 使用找到的路径
 
     wb = openpyxl.load_workbook(file_path, data_only=True)
     ws = wb.active
