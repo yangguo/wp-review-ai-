@@ -116,6 +116,63 @@ def _read_excel_data(file_path: str, sheet_name: Optional[str] = None) -> Dict:
 
 
 @tool
+def list_excel_files() -> str:
+    """
+    列出系统中所有可用的Excel文件
+
+    Returns:
+        JSON格式的可用Excel文件列表
+    """
+    import json
+
+    workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
+    available_files = []
+
+    # 搜索目录列表
+    search_dirs = [
+        workspace_path,
+        os.path.join(workspace_path, "assets"),
+        os.getcwd()
+    ]
+
+    for search_dir in search_dirs:
+        if not os.path.exists(search_dir):
+            continue
+
+        # 避免重复 - 使用文件名集合
+        seen = set()
+
+        try:
+            for f in os.listdir(search_dir):
+                if f.endswith(('.xlsx', '.xls')) and f not in seen:
+                    full_path = os.path.join(search_dir, f)
+                    rel_path = os.path.relpath(full_path, workspace_path)
+                    file_size = os.path.getsize(full_path)
+
+                    available_files.append({
+                        "filename": f,
+                        "relative_path": rel_path,
+                        "full_path": full_path,
+                        "size_bytes": file_size,
+                        "size_kb": round(file_size / 1024, 2)
+                    })
+                    seen.add(f)
+        except PermissionError:
+            continue
+
+    # 按文件名排序
+    available_files.sort(key=lambda x: x["filename"])
+
+    return json.dumps({
+        "success": True,
+        "total_files": len(available_files),
+        "workspace_path": workspace_path,
+        "files": available_files,
+        "message": f"找到 {len(available_files)} 个Excel文件" if available_files else "未找到任何Excel文件，请先上传审计底稿文件"
+    }, ensure_ascii=False, indent=2)
+
+
+@tool
 def read_excel_audit_file(file_path: str, sheet_name: Optional[str] = None) -> str:
     """
     读取审计底稿Excel文件，提取关键审计程序信息

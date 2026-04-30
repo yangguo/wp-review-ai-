@@ -8,7 +8,7 @@ from langgraph.graph.message import add_messages
 from langchain_core.messages import AnyMessage
 from coze_coding_utils.runtime_ctx.context import default_headers
 from storage.memory.memory_saver import get_memory_saver
-from tools.excel_reader import read_excel_audit_file, get_audit_procedure_columns
+from tools.excel_reader import list_excel_files, read_excel_audit_file, get_audit_procedure_columns
 from tools.audit_review import judge_single_procedure, batch_audit_review, generate_audit_review_report
 
 LLM_CONFIG = "config/agent_llm_config.json"
@@ -50,6 +50,7 @@ def build_agent(ctx=None):
 
     # 定义工具列表
     tools = [
+        list_excel_files,
         read_excel_audit_file,
         get_audit_procedure_columns,
         judge_single_procedure,
